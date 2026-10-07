@@ -1,428 +1,199 @@
 ---
 name: pixi
-description: Comprehensive package and environment management using pixi - a fast, modern, cross-platform package manager. Use when working with pixi projects for (1) Project initialization and configuration, (2) Package management (adding, removing, updating conda/PyPI packages), (3) Environment management (creating, activating, managing multiple environments), (4) Feature management (defining and composing feature sets), (5) Task execution and management, (6) Global tool installation, (7) Dependency resolution and lock file management, or any other pixi-related operations. Supports Python, C++, R, Rust, Node.js and other languages via conda-forge ecosystem.
+description: Use this skill when working with Pixi workspaces, pixi.toml, Pixi-enabled pyproject.toml, or pixi.lock. Covers workspace initialization and import; conda/PyPI dependencies; features and environments; task execution; lock policies; troubleshooting; and Pixi global tools.
 ---
 
-# Pixi Package Manager
+# Pixi — reproducible environments and tasks for agents
 
-## Overview
+Use Pixi to manage conda and PyPI dependencies, multi-language environments,
+and workspace tasks. Select instructions by the current goal; load only the
+workflow and reference sections needed for that step.
 
-Pixi is a fast, modern package manager built on Rattler (Rust-based conda implementation) that provides reproducible, cross-platform environments. It combines conda and PyPI ecosystems, supports multiple languages, and includes built-in task management.
+## Load only the current workflow
 
-## Quick Start
+Resolve links relative to this skill directory, not the user's workspace.
+Load another workflow when the task reaches it.
 
-### Check Installation
+| Current goal | Read | Scope |
+|---|---|---|
+| Initialize or import a workspace | [initialize](<workflows/initialize.md>) | Manifest format, channels, platforms, existing Python projects |
+| Add, remove, update, or upgrade packages | [dependencies](<workflows/dependencies.md>) | Conda/PyPI specs, feature ownership, lock policy |
+| Compose features and environments | [environments](<workflows/environments.md>) | Default feature, isolated environments, solve groups |
+| Run code or manage tasks | [run](<workflows/run.md>) | Project execution, task definitions, temporary execution |
+| Inspect packages or troubleshoot | [inspect](<workflows/inspect.md>) | Diagnostics, reverse dependencies, targeted repair |
+| Install or manage global CLI tools | [global](<workflows/global.md>) | Isolated global tools, exposure, update, uninstall |
 
-Before working with pixi, verify it's installed:
+Examples of staged loading:
 
-```bash
-bash scripts/check_pixi.sh
-```
+- **Run an existing script:** read run; load dependencies only if a package change is needed.
+- **Add a package to a named environment:** read dependencies; load environments if its feature composition needs changing.
+- **Inspect a failure:** read inspect; reinstall or update only when the diagnosis calls for it.
 
-If not installed, follow the installation instructions provided by the script.
+## Shared rules
 
-### Common Workflows
+- Read the existing manifest and relevant project instructions before changing
+  configuration. Preserve its format, channels, supported platforms, and toolchain
+  unless the task requires changing them. Use `--manifest-path` when discovery
+  could select another workspace.
+- Declare dependencies through Pixi. Use `pixi add` or `pixi add --pypi`, rather
+  than making undeclared installs with pip, conda, or mamba inside a Pixi environment.
+- **Features own dependencies; environments compose features.** Use `--feature`
+  with add/remove; use `--environment` with run/install/list. Check the composition
+  before changing a feature shared by multiple environments.
+- Prefer `pixi run` for project commands. It installs/synchronizes the selected
+  environment as needed, so a separate install step is usually unnecessary.
+  Use `pixi exec` only for an intentionally temporary, workspace-independent setup.
+- Pixi generates `pixi.lock`; do not edit it by hand. Keep the manifest and lock
+  file together in version control for reproducible application/research workspaces.
+  Review their diff after dependency changes.
+- Choose lock behavior deliberately: normal execution may refresh a stale lock;
+  `--locked` requires agreement with the manifest; `--frozen` uses the lock without
+  checking that agreement. Do not combine locked and frozen.
+- Prefer human-readable output; use JSON when a program must parse it. Diagnose
+  the selected environment before broad updates, cache clearing, or reinstalling.
+- Examples were checked with **Pixi 0.71.1**. Use `pixi --version` and the
+  installed command's `--help` to resolve version-specific options.
 
-**Initialize new project:**
-```bash
-pixi init my-project
-cd my-project
-pixi add python numpy pandas
-```
+## Common usage guide (few-shot)
 
-**Add packages:**
-```bash
-pixi add <package>              # Conda package
-pixi add --pypi <package>        # PyPI package
-pixi add --feature dev pytest    # Add to specific feature
-```
+Names beginning with `example-` or `example_` are fictional placeholders for
+packages, features, environments, and paths. Replace them with the actual names
+after reading the workspace manifest.
 
-**Run commands:**
-```bash
-pixi run <task>                  # Run defined task
-pixi exec <command>              # Execute command in environment
-pixi shell                       # Activate environment shell
-```
+### 1. Run existing project code directly
 
-**Manage environments:**
-```bash
-pixi shell --environment <name>  # Activate specific environment
-pixi run -e <name> <task>        # Run task in environment
-```
+**User:** “Run the tests in the existing example-analysis environment.”
 
-## Core Capabilities
-
-### 1. Project Initialization
-
-Initialize new pixi projects with automatic manifest creation:
-
-```bash
-# Standard pixi.toml format
-pixi init my-project
-
-# Use pyproject.toml format
-pixi init --format pyproject my-project
-```
-
-The manifest file (`pixi.toml` or `pyproject.toml`) defines:
-- Project metadata (name, version, description)
-- Dependencies (conda and PyPI packages)
-- Tasks (commands to run)
-- Features (optional dependency sets)
-- Environments (combinations of features)
-- Channels (package sources)
-- Platforms (target operating systems)
-
-### 2. Package Management
-
-Add, remove, and manage packages from conda-forge and PyPI:
+**Response:** “I'll use the project environment directly; run prepares it when
+needed, so a separate install step is normally unnecessary.”
 
 ```bash
-# Add packages
-pixi add numpy pandas matplotlib
-pixi add "python>=3.11,<3.12"
-pixi add --pypi requests flask
-
-# Add to specific feature
-pixi add --feature dev pytest black ruff
-
-# Remove packages
-pixi remove numpy
-pixi remove --feature dev pytest
-
-# Update packages
-pixi update                      # Update all
-pixi update numpy                # Update specific package
-pixi upgrade                     # Upgrade in manifest
+pixi run -e example-analysis python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-**Package types:**
-- Regular dependencies: Runtime requirements
-- `--pypi`: PyPI packages (via uv integration)
-- `--host`: Host dependencies (available at runtime)
-- `--build`: Build dependencies (only during build)
+**Why:** Run accepts executables as well as tasks. Quote the test pattern so the
+outer shell does not expand it. Use an explicit install when installation itself
+is the step being checked.
 
-### 3. Environment Management
+### 2. Resolve a package-source mismatch
 
-Pixi supports multiple isolated environments within a single project. Each environment is a combination of features.
+**User:** “Our conda channels have no example-package 1.2.3 candidate. Use that
+version in example-analysis.”
 
-**Key concepts:**
-- **Default feature**: Always included automatically in every environment
-- **Custom features**: Named sets of dependencies, tasks, and configurations
-- **Environments**: Combinations of features for different purposes
-
-**Example configuration:**
-```toml
-[dependencies]
-python = "3.11.*"
-numpy = "*"
-
-[feature.test.dependencies]
-pytest = "*"
-pytest-cov = "*"
-
-[feature.dev.dependencies]
-black = "*"
-ruff = "*"
-
-[environments]
-test = ["test"]                  # Includes: default + test
-dev = ["dev", "test"]            # Includes: default + dev + test
-```
-
-**Working with environments:**
-```bash
-# Activate environment
-pixi shell --environment test
-
-# Run task in environment
-pixi run --environment test pytest
-
-# Install specific environment
-pixi install --environment dev
-
-# List packages in environment
-pixi list --environment test
-```
-
-For detailed environment and feature patterns, see [references/features-guide.md](references/features-guide.md).
-
-### 4. Feature Management
-
-Features are building blocks that define sets of packages and configurations. They enable:
-- Separating development from production dependencies
-- Supporting multiple Python versions
-- Creating platform-specific configurations
-- Managing hardware-specific dependencies (CUDA vs CPU)
-
-**Common patterns:**
-
-**Development features:**
-```toml
-[feature.dev.dependencies]
-pytest = "*"
-black = "*"
-ruff = "*"
-mypy = "*"
-
-[feature.dev.tasks]
-test = "pytest tests/"
-format = "black ."
-lint = "ruff check ."
-```
-
-**Python version features:**
-```toml
-[feature.py310.dependencies]
-python = "3.10.*"
-
-[feature.py311.dependencies]
-python = "3.11.*"
-
-[environments]
-py310 = ["py310"]
-py311 = ["py311"]
-```
-
-**Hardware features:**
-```toml
-[feature.cuda.dependencies]
-pytorch-cuda = { version = "*", channel = "pytorch" }
-
-[feature.cpu.dependencies]
-pytorch-cpu = { version = "*", channel = "pytorch" }
-
-[environments]
-cuda = ["cuda"]
-cpu = ["cpu"]
-```
-
-For comprehensive feature patterns and best practices, see [references/features-guide.md](references/features-guide.md).
-
-### 5. Task Management
-
-Define and run tasks within the pixi environment:
+**Response:** “I'll verify that PyPI provides the requested version, identify the
+feature owning the dependency, and replace its conda declaration. Here the
+example-tools feature belongs to the example-analysis environment.”
 
 ```bash
-# Add tasks
-pixi task add test "pytest tests/"
-pixi task add format "black ."
-pixi task add lint "ruff check ."
-
-# Run tasks
-pixi run test
-pixi run format
-
-# List tasks
-pixi task list
+pixi remove --feature example-tools example-package
+pixi add --feature example-tools --pypi 'example-package==1.2.3'
+pixi run -e example-analysis python -c 'from importlib.metadata import version; print(version("example-package"))'
+git diff -- pixi.toml pixi.lock
 ```
 
-**Task configuration in manifest:**
-```toml
-[tasks]
-start = "python app.py"
-test = "pytest tests/"
-format = "black ."
+**Why:** A missing candidate calls for checking package availability, source,
+and constraints. Select a verified source and review the resulting changes.
 
-# Task with dependencies
-build = { cmd = "python setup.py build", depends-on = ["install"] }
+### 3. Declare a named editable requirement
 
-# Feature-specific tasks
-[feature.dev.tasks]
-dev = "python app.py --reload"
-```
+**User:** “Use the local example-local-package checkout as an editable dependency
+in example-analysis.”
 
-### 6. Command Execution
-
-Execute commands within the pixi environment:
+**Response:** “I'll add a named local requirement to example-tools, the feature
+used by that environment.”
 
 ```bash
-# Run command in activated environment
-pixi exec python script.py
-pixi exec pytest tests/
-
-# Temporary package installation and execution
-pixi exec --spec ruff ruff check .
-pixi exec --spec black black .
-
-# Run in specific environment
-pixi exec --environment test pytest
+pixi add --feature example-tools --pypi --editable 'example-local-package @ ./packages/example-local-package'
+pixi run -e example-analysis python -c 'import example_local_package; print(example_local_package.__file__)'
 ```
 
-### 7. Global Tool Management
+**Why:** A local PyPI requirement needs the package name before `@`. Add selects
+a feature; run selects an environment. The distribution name and import name
+come from the local package's metadata and source.
 
-Install CLI tools system-wide, safely isolated:
+### 4. Select an isolated workspace explicitly
+
+**User:** “Run the comparison in the existing temporary workspace without changing
+the main project's dependencies.”
+
+**Response:** “I'll select its manifest explicitly and check its interpreter.”
 
 ```bash
-# Install global tools
-pixi global install gh ripgrep fd-find bat
-pixi global install ruff black mypy
-
-# List global tools
-pixi global list
-
-# Upgrade tools
-pixi global upgrade ruff
-pixi global upgrade-all
-
-# Remove tools
-pixi global remove bat
+pixi run --manifest-path temp/example-comparison/pixi.toml python -c 'import sys; print(sys.executable)'
 ```
 
-### 8. Project Information
+**Why:** Explicit manifest selection scopes the command to the intended workspace.
+Use the reported interpreter path, including when environments are detached.
+Normal run can update that selected workspace's lock and installation.
 
-Get information about the current project:
+### 5. Preserve a lock or require agreement with the manifest
+
+**User:** “Run validation using the existing lock without refreshing it.”
+
+**Response:** “I'll use frozen to preserve that lock. Use locked instead if you
+also require it to match the manifest.”
 
 ```bash
-# Show project info
-pixi info
-
-# Detailed information
-pixi info --extended
-
-# JSON output
-pixi info --json
-
-# Use helper script
-python scripts/pixi_info.py
+pixi run --frozen -e example-analysis python scripts/example_validate.py
 ```
 
-### 9. Lock File Management
+**Why:** Locked checks manifest/lock agreement; frozen uses the existing lock
+without that check. Either can still install packages when the selected
+environment needs them.
 
-Pixi maintains a `pixi.lock` file for reproducible environments:
+### 6. Use exec intentionally for a one-off dependency
+
+**User:** “Run this one-off helper with example-helper-package without adding it
+to the project.”
+
+**Response:** “I'll use a separate temporary environment with Python and the
+helper's dependency.”
 
 ```bash
-# Update lock file without installing
-pixi lock
-
-# Update lock for specific environment
-pixi lock --environment test
-
-# Install from lock file
-pixi install --frozen
+pixi exec --spec python --spec example-helper-package -- python scripts/example_helper.py
 ```
 
-### 10. Maintenance
+**Why:** Exec supplies temporary dependencies independently of the project lock.
+For maintained project code, declare the dependency in a feature and use run.
+Diagnose exceptions raised by the helper as application errors.
 
-Clean up and maintain pixi projects:
+### When a dependency-change chain fails
 
-```bash
-# Remove environment directory
-pixi clean
+An earlier add may already have succeeded; `&&` does not roll it back. Inspect
+`git diff -- pixi.toml pixi.lock` before retrying. Distinguish an unsatisfiable
+solve from an installation failure or an exception raised by the executed script.
+A successful `pixi lock` establishes lock state, not an installed environment.
 
-# Clean package cache
-pixi clean cache
+## Command help worth consulting
 
-# Reinstall environment from scratch
-pixi reinstall
-```
+Run the installed command's help when choosing unfamiliar options. For nested
+commands, request help at the subcommand you will use.
 
-## Reference Documentation
+| Decision | Help command |
+|---|---|
+| Initialize or import a workspace | `pixi init --help`, `pixi import --help` |
+| Choose dependency source and feature | `pixi add --help`, `pixi remove --help` |
+| Run project code | `pixi run --help` |
+| Install or resolve dependencies | `pixi install --help`, `pixi lock --help` |
+| Update versions or requirements | `pixi update --help`, `pixi upgrade --help` |
+| Compose an environment | `pixi workspace environment add --help` |
+| Define a task | `pixi task add --help` |
+| Run a one-off tool | `pixi exec --help` |
+| Repair or clean an environment | `pixi reinstall --help`, `pixi clean --help` |
+| Manage global tools | `pixi global --help`, then the relevant subcommand's help |
 
-For detailed information, consult these references:
+## Official reference documents
 
-- **[cli-reference.md](references/cli-reference.md)** - Complete CLI command reference with all options and flags
-- **[features-guide.md](references/features-guide.md)** - Comprehensive guide to features and multi-environment setup
-- **[examples.md](references/examples.md)** - Real-world usage examples and common scenarios
+Start with the [reference map](<references/official-docs.md>) for readable topic
+names, local snapshots, and upstream sources. The unmodified official
+[llms.txt](<references/official/llms.txt>) supplies the wider documentation index.
 
-## Workflow Decision Guide
+Read [manifest](<references/official/manifest.md>) for schema details,
+[multi-environment](<references/official/multi-environment.md>) for feature composition,
+[lock file](<references/official/lock-file.md>) for reproducibility,
+[conda/PyPI](<references/official/conda-pypi.md>) for mixed dependencies, and
+[tasks](<references/official/tasks.md>) for advanced task behavior, only as needed.
 
-**Starting a new project?**
-→ Use `pixi init` and add dependencies with `pixi add`
-
-**Adding packages?**
-→ Use `pixi add` for conda packages, `pixi add --pypi` for PyPI packages
-→ Use `--feature` flag to add to specific features
-
-**Need multiple environments?**
-→ Define features in manifest, compose them into environments
-→ See [references/features-guide.md](references/features-guide.md) for patterns
-
-**Running commands?**
-→ Use `pixi run` for defined tasks
-→ Use `pixi exec` for ad-hoc commands
-→ Use `pixi shell` to activate environment interactively
-
-**Managing dependencies?**
-→ Use `pixi update` to update to newer compatible versions
-→ Use `pixi upgrade` to upgrade and modify manifest
-→ Use `pixi lock` to update lock file without installing
-
-**Need global tools?**
-→ Use `pixi global install` for system-wide CLI tools
-
-**Troubleshooting?**
-→ Run `pixi info` to check project status
-→ Run `python scripts/pixi_info.py` for detailed information
-→ Check [references/examples.md](references/examples.md) for common solutions
-
-## Best Practices
-
-1. **Use features for optional dependencies** - Keep default feature minimal with only production dependencies
-2. **Leverage solve groups** - Ensure consistent versions across related environments
-3. **Define tasks in manifest** - Make common operations easily repeatable
-4. **Use semantic versioning** - Specify version constraints appropriately
-5. **Commit lock file** - Ensure reproducible environments across team
-6. **Use global install for tools** - Keep project dependencies clean
-7. **Document environment purposes** - Add comments explaining each environment's use case
-
-## Common Scenarios
-
-### Data Science Project
-```bash
-pixi init data-project
-pixi add python numpy pandas matplotlib jupyter scikit-learn
-pixi add --feature dev pytest black
-pixi task add notebook "jupyter lab"
-pixi run notebook
-```
-
-### Web Application
-```bash
-pixi init web-app
-pixi add python
-pixi add --pypi fastapi uvicorn sqlalchemy
-pixi add --feature dev --pypi pytest httpx
-pixi task add dev "uvicorn app:app --reload"
-pixi run dev
-```
-
-### Multi-Python Testing
-```toml
-[feature.py310.dependencies]
-python = "3.10.*"
-
-[feature.py311.dependencies]
-python = "3.11.*"
-
-[environments]
-py310 = ["py310"]
-py311 = ["py311"]
-```
-
-```bash
-pixi run -e py310 pytest
-pixi run -e py311 pytest
-```
-
-For more scenarios, see [references/examples.md](references/examples.md).
-
-## Resources
-
-### Scripts
-- `scripts/check_pixi.sh` - Verify pixi installation
-- `scripts/pixi_info.py` - Get detailed project information
-
-### References
-- `references/cli-reference.md` - Complete CLI command reference
-- `references/features-guide.md` - Features and multi-environment guide
-- `references/examples.md` - Usage examples and common scenarios
-
-### Assets
-- `assets/pixi.toml.template` - Basic project template
-
-## External Resources
-
-- Official documentation: https://pixi.prefix.dev/latest/
-- GitHub repository: https://github.com/prefix-dev/pixi
-- Conda-forge packages: https://conda-forge.org/
+For less common commands, run `pixi <command> --help`. Build, publishing,
+authentication, editor, and CI instructions are indexed in the official llms.txt;
+consult their specific pages when the task needs them.
