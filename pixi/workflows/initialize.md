@@ -52,6 +52,12 @@ The last command synchronizes the environment and runs the task. There is no nee
 to install separately before it. Review the manifest and generated pixi.lock;
 keep .pixi environment directories out of version control.
 
+## Command help
+
+| Decision | Help command |
+|---|---|
+| Initialize or import a workspace | `pixi init --help`, `pixi import --help` |
+
 ## References
 
 - CLI options: `pixi init --help`

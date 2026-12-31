@@ -1,12 +1,12 @@
 # Pixi skill
 
-Start at [SKILL.md](<SKILL.md>). It routes each task to a focused workflow and
-lists the command help most worth consulting. Its common usage guide contains
-six few-shot examples with clearly marked fictional package and environment names.
+Start at [SKILL.md](<SKILL.md>) for routine execution and lock policy. Open a
+workflow only when needed. Each workflow lists relevant command help; the run
+and dependency workflows include six worked examples with fictional names.
 
 ## Layout
 
-- [SKILL.md](<SKILL.md>): trigger description, workflow routing, shared rules, help-command routing.
+- [SKILL.md](<SKILL.md>): trigger description, routine execution, shared rules and workflow routing.
 - Six workflows: initialization, dependencies, environments, execution, inspection,
   and global tools, linked from the entry point.
 - [Official reference map](<references/official-docs.md>): local official documents and upstream links.

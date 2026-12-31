@@ -68,6 +68,12 @@ environment data; cache cleaning affects shared caches and future downloads.
 Do not delete the lock file or clear all caches as a routine first repair.
 Stop on a failed command and use its error to choose the next check.
 
+## Command help
+
+| Decision | Help command |
+|---|---|
+| Repair or clean an environment | `pixi reinstall --help`, `pixi clean --help` |
+
 ## References
 
 - CLI options: `pixi info --help`, `pixi list --help`, `pixi tree --help`, `pixi search --help`

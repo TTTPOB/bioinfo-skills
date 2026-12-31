@@ -84,6 +84,63 @@ chained change fails, an earlier add may already have succeeded. Inspect the dif
 before retrying the chain. Report the changed package, feature, and environment;
 avoid unrelated dependency updates.
 
+## Examples
+
+Names beginning with `example-` or `example_` are fictional placeholders for
+packages, features, environments, and paths. Replace them with the actual names
+after reading the workspace manifest.
+
+### Resolve a package-source mismatch
+
+**User:** “Our conda channels have no example-package 1.2.3 candidate. Use that
+version in example-analysis.”
+
+**Response:** “I'll verify that PyPI provides the requested version, identify the
+feature owning the dependency, and replace its conda declaration. Here the
+example-tools feature belongs to the example-analysis environment.”
+
+```bash
+pixi remove --feature example-tools example-package
+pixi add --feature example-tools --pypi 'example-package==1.2.3'
+pixi run -e example-analysis python -c 'from importlib.metadata import version; print(version("example-package"))'
+git diff -- pixi.toml pixi.lock
+```
+
+**Why:** A missing candidate calls for checking package availability, source,
+and constraints. Select a verified source and review the resulting changes.
+
+### Declare a named editable requirement
+
+**User:** “Use the local example-local-package checkout as an editable dependency
+in example-analysis.”
+
+**Response:** “I'll add a named local requirement to example-tools, the feature
+used by that environment.”
+
+```bash
+pixi add --feature example-tools --pypi --editable 'example-local-package @ ./packages/example-local-package'
+pixi run -e example-analysis python -c 'import example_local_package; print(example_local_package.__file__)'
+```
+
+**Why:** A local PyPI requirement needs the package name before `@`. Add selects
+a feature; run selects an environment. The distribution name and import name
+come from the local package's metadata and source.
+
+### When a dependency-change chain fails
+
+An earlier add may already have succeeded; `&&` does not roll it back. Inspect
+`git diff -- pixi.toml pixi.lock` before retrying. Distinguish an unsatisfiable
+solve from an installation failure or an exception raised by the executed script.
+A successful `pixi lock` establishes lock state, not an installed environment.
+
+## Command help
+
+| Decision | Help command |
+|---|---|
+| Choose dependency source and feature | `pixi add --help`, `pixi remove --help` |
+| Install or resolve dependencies | `pixi install --help`, `pixi lock --help` |
+| Update versions or requirements | `pixi update --help`, `pixi upgrade --help` |
+
 ## References
 
 - CLI options: `pixi add --help`, `pixi remove --help`, `pixi update --help`, `pixi upgrade --help`, `pixi lock --help`

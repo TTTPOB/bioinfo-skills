@@ -45,6 +45,12 @@ environments. Inspect global list before choosing either scope.
 After editing the global manifest directly, use `pixi global sync` when you need
 to reconcile its declared state. Read exposure help when changing command mappings.
 
+## Command help
+
+| Decision | Help command |
+|---|---|
+| Manage global tools | `pixi global --help`, then the relevant subcommand's help |
+
 ## References
 
 - CLI options: `pixi global install --help`, `pixi global add --help`, `pixi global update --help`

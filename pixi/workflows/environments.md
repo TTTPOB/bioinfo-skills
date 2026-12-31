@@ -82,6 +82,12 @@ Install with no selector installs the default environment; `--all` is explicit.
 For an ordinary command, use run directly: it synchronizes the selected environment.
 An ambiguous task can prompt for an environment; specify `-e` in automation.
 
+## Command help
+
+| Decision | Help command |
+|---|---|
+| Compose an environment | `pixi workspace environment add --help` |
+
 ## References
 
 - CLI options: `pixi workspace environment add --help`
